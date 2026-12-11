@@ -114,7 +114,8 @@ fun AuthQrSignInScreen(
 
     fun continueFromAuthScreen() {
         exitRequested = true
-        if (onContinue != null && !isSignedIn) {
+        // A signed-out guest has no remote session to clear. Avoid resetting local data.
+        if (onContinue != null && !isSignedIn && uiState.authState !is AuthState.SignedOut) {
             viewModel.signOut()
         }
         viewModel.clearQrLoginSession()
@@ -327,7 +328,9 @@ private fun AuthQrLoginPane(
     initialFocusRequester: FocusRequester
 ) {
     val focusEmail = useEmailLogin && !isSignedIn
-    val focusMainAction = !focusEmail && !uiState.isLoading
+    // Prefer the existing guest option on first launch rather than retrying QR login.
+    val focusGuestAction = isOnboardingMode && !isSignedIn && !useEmailLogin
+    val focusMainAction = !focusEmail && !uiState.isLoading && !focusGuestAction
     Column(
         modifier = modifier.padding(horizontal = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
