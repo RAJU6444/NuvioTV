@@ -442,6 +442,9 @@ open class MainActivity : ComponentActivity() {
             }
             val hasSeenAuthQrOnFirstLaunch by hasSeenAuthQrFlow.collectAsState(initial = null)
             val authState by authManager.authState.collectAsState()
+            // This TV fork is local-first: the existing signed-out mode does not need
+            // an account onboarding prompt. Account sign-in remains available in Settings.
+            val preferLocalGuestStartup = true
             val context = LocalContext.current
 
             LaunchedEffect(authSessionNoticeDataStore, context) {
@@ -460,9 +463,12 @@ open class MainActivity : ComponentActivity() {
             PartyEffects(partyRepository)
 
             LaunchedEffect(hasSeenAuthQrOnFirstLaunch, authState) {
-                if (hasSeenAuthQrOnFirstLaunch == false && authState is AuthState.FullAccount) {
-                    appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(true)
+                if (hasSeenAuthQrOnFirstLaunch == false &&
+                    (authState is AuthState.FullAccount ||
+                        (preferLocalGuestStartup && authState is AuthState.SignedOut))
+                ) {
                     onboardingCompletedThisSession = true
+                    appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(true)
                 }
             }
 
@@ -790,6 +796,7 @@ open class MainActivity : ComponentActivity() {
                     if (!surfaceContentReady) {
                         // Still loading auth state; nothing to show yet.
                     } else if (
+                        !preferLocalGuestStartup &&
                         hasSeenAuthQrOnFirstLaunch == false &&
                         authState !is AuthState.FullAccount &&
                         !onboardingCompletedThisSession
